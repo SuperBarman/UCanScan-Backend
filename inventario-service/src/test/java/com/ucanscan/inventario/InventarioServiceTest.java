@@ -9,6 +9,7 @@ import com.ucanscan.inventario.repository.MovimientoRepository;
 import com.ucanscan.inventario.repository.ProductoRepository;
 import com.ucanscan.inventario.repository.StockRepository;
 import com.ucanscan.inventario.service.InventarioService;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,6 +34,19 @@ class InventarioServiceTest {
 
     @BeforeEach
     void preparar() { stock = new Stock("P1", "S1", 12, 5); }
+
+    @Test
+    void listaElStockDeTodasLasSucursales() {
+        Stock segundo = new Stock("P1", "S2", 2, 5);
+        when(stocks.findAll()).thenReturn(List.of(stock, segundo));
+
+        List<Stock> resultado = servicio.listarStock();
+
+        assertEquals(2, resultado.size());
+        assertEquals("S1", resultado.get(0).getSucursalId());
+        assertEquals("S2", resultado.get(1).getSucursalId());
+        verify(stocks).findAll();
+    }
 
     @Test
     void entradaDeDosAumentaStockDe12a14() {
