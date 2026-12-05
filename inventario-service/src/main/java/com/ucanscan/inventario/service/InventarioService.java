@@ -32,6 +32,7 @@ public class InventarioService {
     }
 
     public List<Producto> listarProductos() { return productos.findAll(); }
+    public List<Stock> listarStock() { return stocks.findAll(); }
     public List<Movimiento> listarMovimientos() { return movimientos.findAllByOrderByFechaMillisDesc(); }
 
     public Producto crearProducto(ProductoRequest datos) {

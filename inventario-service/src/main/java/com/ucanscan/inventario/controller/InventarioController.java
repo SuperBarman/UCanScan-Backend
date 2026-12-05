@@ -39,6 +39,10 @@ public class InventarioController {
         return servicio.crearProducto(datos);
     }
 
+    // Devuelve el stock de todos los productos y sucursales para Android.
+    @GetMapping("/stock")
+    public List<Stock> listarStock() { return servicio.listarStock(); }
+
     @GetMapping("/stock/{productoId}/{sucursalId}")
     public Stock stock(@PathVariable String productoId, @PathVariable String sucursalId) {
         return servicio.consultarStock(productoId, sucursalId);
