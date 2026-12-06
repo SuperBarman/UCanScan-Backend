@@ -19,6 +19,10 @@ public class Usuario {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
     private Rol rol = Rol.OPERADOR;
+    @Column(name = "codigo_recuperacion_hash", length = 64)
+    private String codigoRecuperacionHash;
+    @Column(name = "codigo_recuperacion_expira")
+    private Instant codigoRecuperacionExpira;
     @Column(nullable = false, updatable = false)
     private Instant creadoEn = Instant.now();
 
@@ -32,5 +36,9 @@ public class Usuario {
     public void setClaveHash(String claveHash) { this.claveHash = claveHash; }
     public Rol getRol() { return rol; }
     public void setRol(Rol rol) { this.rol = rol; }
+    public String getCodigoRecuperacionHash() { return codigoRecuperacionHash; }
+    public void setCodigoRecuperacionHash(String hash) { this.codigoRecuperacionHash = hash; }
+    public Instant getCodigoRecuperacionExpira() { return codigoRecuperacionExpira; }
+    public void setCodigoRecuperacionExpira(Instant expira) { this.codigoRecuperacionExpira = expira; }
     public Instant getCreadoEn() { return creadoEn; }
 }

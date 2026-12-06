@@ -28,7 +28,8 @@ public class SecurityConfig {
             .httpBasic(basic -> basic.disable())
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.GET, "/api/usuarios/salud").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/usuarios/registro", "/api/usuarios/login").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/usuarios/registro", "/api/usuarios/login",
+                    "/api/usuarios/recuperacion/restablecer").permitAll()
                 .requestMatchers("/api/usuarios/admin/**").hasRole("ADMINISTRADOR")
                 .anyRequest().authenticated())
             .exceptionHandling(errors -> errors
