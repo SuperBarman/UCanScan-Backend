@@ -8,10 +8,27 @@ $salud = Invoke-RestMethod "$base/api/usuarios/salud"
 if ($salud.estado -ne "OK") { throw "No responde usuarios-service" }
 Write-Host "OK: salud"
 
-$registro = @{nombre="Usuario de prueba";correo=$correo;contrasena=$contrasena} | ConvertTo-Json
-$usuario = Invoke-RestMethod -Uri "$base/api/usuarios/registro" -Method Post -ContentType "application/json" -Body $registro
+
+# Las cuentas solo puede crearlas el administrador.
+$correoAdmin = (Read-Host 'Correo de ADMINISTRADOR').Trim()
+$claveSegura = Read-Host 'Contrasena ADMINISTRADOR (oculta)' -AsSecureString
+$puntero = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($claveSegura)
+try { $claveAdmin = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($puntero) }
+finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($puntero) }
+try {
+    $inicioAdmin = @{ correo = $correoAdmin; contrasena = $claveAdmin } | ConvertTo-Json
+    $sesionAdmin = Invoke-RestMethod -Uri "$base/api/usuarios/login" -Method Post -ContentType 'application/json' -Body $inicioAdmin
+} finally {
+    $claveAdmin = $null
+    $inicioAdmin = $null
+}
+if ($sesionAdmin.usuario.rol -ne 'ADMINISTRADOR') { throw 'La cuenta debe ser ADMINISTRADOR' }
+$headerAdmin = @{ Authorization = "Bearer $($sesionAdmin.token)" }
+
+$registro = @{nombre="Usuario de prueba";correo=$correo;contrasena=$contrasena;rol="OPERADOR"} | ConvertTo-Json
+$usuario = Invoke-RestMethod -Uri "$base/api/usuarios/admin/crear" -Method Post -Headers $headerAdmin -ContentType "application/json" -Body $registro
 if ($usuario.rol -ne "OPERADOR") { throw "Error en rol inicial" }
-Write-Host "OK: registro con rol OPERADOR"
+Write-Host "OK: ADMINISTRADOR crea cuenta OPERADOR"
 
 $login = @{correo=$correo;contrasena=$contrasena} | ConvertTo-Json
 $sesion = Invoke-RestMethod -Uri "$base/api/usuarios/login" -Method Post -ContentType "application/json" -Body $login

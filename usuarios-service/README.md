@@ -4,7 +4,7 @@ Segundo microservicio independiente de inventario-service, desarrollado en Java 
 
 ## Qué funciona en esta entrega
 
-- Registro con rol OPERADOR por defecto (impide registrarse como administrador).
+- Creación de cuentas exclusiva de ADMINISTRADOR, con selección de rol.
 - Login real con contraseña protegida mediante BCrypt.
 - Token Bearer aleatorio de 12 horas. En PostgreSQL se guarda solamente su hash SHA-256.
 - Perfil privado, edición del nombre, cambio de contraseña y cierre de sesión.
@@ -46,7 +46,9 @@ La contraseña de Docker es solo para desarrollo local.
 | Método | Ruta | Protección |
 |---|---|---|
 | GET | `/api/usuarios/salud` | Pública |
-| POST | `/api/usuarios/registro` | Pública |
+| POST | `/api/usuarios/registro` | Solo ADMINISTRADOR (compatibilidad, rol OPERADOR) |
+| POST | `/api/usuarios/admin/crear` | Solo ADMINISTRADOR; rol seleccionado |
+| GET | `/api/usuarios/admin/lista` | Solo ADMINISTRADOR |
 | POST | `/api/usuarios/login` | Pública |
 | GET | `/api/usuarios/perfil` | Bearer |
 | PUT | `/api/usuarios/perfil` | Bearer |
@@ -54,7 +56,7 @@ La contraseña de Docker es solo para desarrollo local.
 | POST | `/api/usuarios/logout` | Bearer |
 | PUT | `/api/usuarios/admin/{id}/rol` | Solo ADMINISTRADOR |
 
-Ejemplo de registro:
+Ejemplo de registro antiguo (ahora requiere token ADMINISTRADOR):
 
 ```json
 {"nombre":"Usuario de prueba","correo":"usuario@ejemplo.cl","contrasena":"ClaveSegura2026!"}

@@ -25,9 +25,26 @@ $salud = Invoke-RestMethod "$base/api/usuarios/salud"
 if ($salud.estado -ne 'OK') { throw 'El servidor no responde' }
 Write-Host 'OK: servicio responde'
 
-$registro = Enviar-Json "$base/api/usuarios/registro" @{
-    nombre = 'Usuario de recuperacion'; correo = $correo; contrasena = $claveVieja
+
+# Las cuentas solo puede crearlas el administrador.
+$correoAdmin = (Read-Host 'Correo de ADMINISTRADOR').Trim()
+$claveSegura = Read-Host 'Contrasena ADMINISTRADOR (oculta)' -AsSecureString
+$puntero = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($claveSegura)
+try { $claveAdmin = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($puntero) }
+finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($puntero) }
+try {
+    $inicioAdmin = @{ correo = $correoAdmin; contrasena = $claveAdmin } | ConvertTo-Json
+    $sesionAdmin = Invoke-RestMethod -Uri "$base/api/usuarios/login" -Method Post -ContentType 'application/json' -Body $inicioAdmin
+} finally {
+    $claveAdmin = $null
+    $inicioAdmin = $null
 }
+if ($sesionAdmin.usuario.rol -ne 'ADMINISTRADOR') { throw 'La cuenta debe ser ADMINISTRADOR' }
+$headerAdmin = @{ Authorization = "Bearer $($sesionAdmin.token)" }
+
+$registro = Enviar-Json "$base/api/usuarios/admin/crear" @{
+    nombre = 'Usuario de recuperacion'; correo = $correo; contrasena = $claveVieja; rol = 'OPERADOR'
+} $headerAdmin
 if ($registro.rol -ne 'OPERADOR') { throw 'Registro incorrecto' }
 Write-Host 'OK: usuario registrado'
 

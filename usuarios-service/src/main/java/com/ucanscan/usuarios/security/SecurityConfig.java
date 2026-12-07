@@ -28,8 +28,10 @@ public class SecurityConfig {
             .httpBasic(basic -> basic.disable())
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.GET, "/api/usuarios/salud").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/usuarios/registro", "/api/usuarios/login",
+                .requestMatchers(HttpMethod.POST, "/api/usuarios/login",
                     "/api/usuarios/recuperacion/restablecer").permitAll()
+                // El registro no es publico. Solo ADMINISTRADOR puede crear cuentas.
+                .requestMatchers(HttpMethod.POST, "/api/usuarios/registro").hasRole("ADMINISTRADOR")
                 .requestMatchers("/api/usuarios/admin/**").hasRole("ADMINISTRADOR")
                 .anyRequest().authenticated())
             .exceptionHandling(errors -> errors

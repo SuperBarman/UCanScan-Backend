@@ -46,6 +46,29 @@ public class UsuariosService {
     }
 
     @Transactional
+    public UsuarioDto crearPorAdministrador(CrearUsuarioAdminRequest request) {
+        // Aunque el telefono elija el rol, solo llega aqui con token de ADMINISTRADOR.
+        String correo = normalizarCorreo(request.correo());
+        if (usuarios.existsByCorreoIgnoreCase(correo)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Correo ya registrado");
+        }
+        Usuario usuario = new Usuario();
+        usuario.setNombre(request.nombre().trim());
+        usuario.setCorreo(correo);
+        usuario.setClaveHash(claves.encode(request.contrasena()));
+        usuario.setRol(request.rol());
+        return UsuarioDto.de(usuarios.save(usuario));
+    }
+
+    @Transactional(readOnly = true)
+    public java.util.List<UsuarioDto> listarUsuarios() {
+        return usuarios.findAll().stream()
+            .map(UsuarioDto::de)
+            .sorted(java.util.Comparator.comparing(UsuarioDto::nombre, String.CASE_INSENSITIVE_ORDER))
+            .toList();
+    }
+
+    @Transactional
     public LoginResponse iniciarSesion(LoginRequest request) {
         Usuario usuario = usuarios.findByCorreoIgnoreCase(normalizarCorreo(request.correo()))
             .orElseThrow(UsuariosService::credencialesIncorrectas);

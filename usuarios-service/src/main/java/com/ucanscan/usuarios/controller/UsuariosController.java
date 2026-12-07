@@ -24,10 +24,23 @@ public class UsuariosController {
         return Map.of("servicio", "usuarios", "estado", "OK");
     }
 
+    // Ruta de compatibilidad: tambien requiere ADMINISTRADOR, nunca es publica.
     @PostMapping("/registro")
     @ResponseStatus(HttpStatus.CREATED)
     public UsuarioDto registrar(@Valid @RequestBody RegistroRequest request) {
         return servicio.registrar(request);
+    }
+
+    // Estas rutas se protegen con hasRole("ADMINISTRADOR") en SecurityConfig.
+    @PostMapping("/admin/crear")
+    @ResponseStatus(HttpStatus.CREATED)
+    public UsuarioDto crearCuenta(@Valid @RequestBody CrearUsuarioAdminRequest request) {
+        return servicio.crearPorAdministrador(request);
+    }
+
+    @GetMapping("/admin/lista")
+    public java.util.List<UsuarioDto> listarCuentas() {
+        return servicio.listarUsuarios();
     }
 
     @PostMapping("/login")

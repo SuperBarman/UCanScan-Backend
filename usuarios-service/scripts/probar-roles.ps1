@@ -67,13 +67,27 @@ $headerAdmin = @{ Authorization = "Bearer $($sesionAdmin.token)" }
 
 $correoPrueba = 'roles-' + [guid]::NewGuid().ToString('N').Substring(0, 10) + '@ucanscan.local'
 $clavePrueba = 'ClaveDemo2026!'
-$registro = @{ nombre = 'Prueba de roles'; correo = $correoPrueba; contrasena = $clavePrueba } | ConvertTo-Json
-$operador = Invoke-RestMethod -Uri "$BaseUrl/api/usuarios/registro" -Method Post -ContentType 'application/json' -Body $registro -ErrorAction Stop
-Comprobar ($operador.rol -eq 'OPERADOR') 'El registro publico crea solamente usuarios OPERADOR'
+$registro = @{ nombre = 'Prueba de roles'; correo = $correoPrueba; contrasena = $clavePrueba; rol = 'OPERADOR' } | ConvertTo-Json
+
+$estado = Obtener-EstadoHttp '/api/usuarios/registro' 'POST' @{} $registro
+Comprobar ($estado -eq 401) 'El registro antiguo no permite crear cuentas sin token (HTTP 401)'
+$estado = Obtener-EstadoHttp '/api/usuarios/admin/crear' 'POST' @{} $registro
+Comprobar ($estado -eq 401) 'No se puede crear cuentas sin token (HTTP 401)'
+
+$operador = Invoke-RestMethod -Uri "$BaseUrl/api/usuarios/admin/crear" -Method Post -Headers $headerAdmin -ContentType 'application/json' -Body $registro -ErrorAction Stop
+Comprobar ($operador.rol -eq 'OPERADOR') 'ADMINISTRADOR crea una cuenta OPERADOR'
 
 $loginPrueba = @{ correo = $correoPrueba; contrasena = $clavePrueba } | ConvertTo-Json
 $sesionOperador = Invoke-RestMethod -Uri "$BaseUrl/api/usuarios/login" -Method Post -ContentType 'application/json' -Body $loginPrueba -ErrorAction Stop
 $headerOperador = @{ Authorization = "Bearer $($sesionOperador.token)" }
+$estado = Obtener-EstadoHttp '/api/usuarios/admin/crear' 'POST' $headerOperador $registro
+Comprobar ($estado -eq 403) 'OPERADOR no puede crear cuentas (HTTP 403)'
+$estado = Obtener-EstadoHttp '/api/usuarios/admin/lista' 'GET' $headerOperador
+Comprobar ($estado -eq 403) 'OPERADOR no puede listar cuentas (HTTP 403)'
+
+$cuentas = @(Invoke-RestMethod -Uri "$BaseUrl/api/usuarios/admin/lista" -Headers $headerAdmin -ErrorAction Stop)
+Comprobar (@($cuentas | Where-Object { $_.id -eq $operador.id }).Count -eq 1) 'ADMINISTRADOR puede ver las cuentas'
+
 $modificacion = @{ rol = 'GERENTE' } | ConvertTo-Json
 $estado = Obtener-EstadoHttp "/api/usuarios/admin/$($operador.id)/rol" 'PUT' $headerOperador $modificacion
 Comprobar ($estado -eq 403) 'Un OPERADOR no puede cambiar roles (HTTP 403)'
@@ -88,5 +102,5 @@ foreach ($rol in @('ENCARGADO_BODEGA', 'GERENTE', 'OPERADOR')) {
 
 Write-Host ''
 Write-Host 'TODAS LAS PRUEBAS DE ROLES PASARON'
-Write-Host 'Nota: el usuario de prueba queda en PostgreSQL local con rol OPERADOR.'
+Write-Host 'Nota: el usuario ficticio de prueba queda creado en la base que indica BaseUrl.'
 Write-Host 'Pendiente: autorizacion por roles en inventario-service (es otro microservicio).'

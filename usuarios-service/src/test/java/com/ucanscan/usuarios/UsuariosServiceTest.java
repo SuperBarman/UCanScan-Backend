@@ -52,6 +52,24 @@ class UsuariosServiceTest {
         verify(usuarios, never()).save(any());
     }
 
+    @Test void administradorCreaCuentaConRolElegido() {
+        when(usuarios.save(any(Usuario.class))).thenAnswer(inv -> inv.getArgument(0));
+        UsuarioDto creado = servicio.crearPorAdministrador(
+            new CrearUsuarioAdminRequest("Ana", "ANA@demo.cl", "ClaveDemo2026!", Rol.GERENTE));
+        assertEquals(Rol.GERENTE, creado.rol());
+        assertEquals("ana@demo.cl", creado.correo());
+        verify(usuarios).save(any(Usuario.class));
+    }
+
+    @Test void administradorNoPuedeDuplicarCorreo() {
+        when(usuarios.existsByCorreoIgnoreCase("ana@demo.cl")).thenReturn(true);
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+            () -> servicio.crearPorAdministrador(
+                new CrearUsuarioAdminRequest("Ana", "ana@demo.cl", "ClaveDemo2026!", Rol.OPERADOR)));
+        assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
+        verify(usuarios, never()).save(any());
+    }
+
     @Test void loginCorrectoEntregaToken() {
         when(usuarios.findByCorreoIgnoreCase(usuario.getCorreo())).thenReturn(Optional.of(usuario));
         when(sesiones.save(any(Sesion.class))).thenAnswer(inv -> inv.getArgument(0));
