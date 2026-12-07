@@ -1,106 +1,116 @@
-# UCanScan - usuarios-service (primera etapa)
+# UCanScan — Backend
 
-Segundo microservicio independiente de inventario-service, desarrollado en Java 21 y Spring Boot 4.2.0.
+Repositorio exclusivo de servicios Spring Boot para el proyecto **UCanScan**. El frontend Android vive en [SuperBarman/UCanScan](https://github.com/SuperBarman/UCanScan).
 
-## Qué funciona en esta entrega
+## Estructura
 
-- Creación de cuentas exclusiva de ADMINISTRADOR, con selección de rol.
-- Login real con contraseña protegida mediante BCrypt.
-- Token Bearer aleatorio de 12 horas. En PostgreSQL se guarda solamente su hash SHA-256.
-- Perfil privado, edición del nombre, cambio de contraseña y cierre de sesión.
-- Cuatro roles: OPERADOR, ENCARGADO_BODEGA, GERENTE y ADMINISTRADOR.
-- Cambio de roles permitido exclusivamente a ADMINISTRADOR.
-- Creación opcional de un primer administrador con ADMIN_EMAIL y ADMIN_PASSWORD.
-- Pruebas unitarias JUnit/Mockito y script de integración.
+```text
+UCanScan-Backend/
+├── inventario-service/           # Spring Boot, Java 21, puerto 8082
+│   ├── src/
+│   ├── scripts/                 # pruebas de integracion y datos ficticios
+│   └── pom.xml
+├── usuarios-service/             # Spring Boot, Java 21, puerto 8083
+│   ├── src/
+│   ├── scripts/                 # pruebas de integracion por HTTP
+│   ├── docs/                    # recuperacion de contrasena
+│   └── pom.xml
+├── docs/
+│   ├── endpoints-inventario.md  # contratos JSON de inventario para Android
+│   ├── endpoints-usuarios.md    # contratos JSON de usuarios para Android
+│   ├── entrega-companeros.md    # instrucciones del equipo
+│   ├── arquitectura.md
+│   └── plan-etapas.md
+├── docker-compose.yml           # PostgreSQL local de inventario
+├── docker-compose.usuarios.yml  # PostgreSQL local de usuarios
+└── README.md
+```
 
-## Aún pendiente
+## Requisitos
 
-- Recuperación de contraseñas por correo con token de un solo uso (no se simula con un endpoint inseguro).
-- Integración de la pantalla Login de Android y protección de inventario-service.
-- Despliegue de usuarios-service a Neon y Render.
-- Comprobación de todos los roles y sus reglas finales.
+- Java 21, Maven y Docker Desktop con Compose.
+- El backend y Android son dos repositorios **separados**.
 
-## Ejecutar localmente
+## Ejecutar en Windows (PowerShell)
 
-Desde `D:\UcanScan_backend`:
+Primero inicia PostgreSQL en `D:\UcanScan_backend`:
 
 ```powershell
-docker compose -f docker-compose.usuarios.yml up -d
-cd .\usuarios-service
-mvn clean test
+# Si el contenedor ucanscan-postgres-local ya existe:
+docker start ucanscan-postgres-local
+
+# Solo en una instalacion NUEVA, desde la raiz:
+# docker compose up -d
+```
+
+Despues inicia el servicio en otra terminal:
+
+```powershell
+cd D:\UcanScan_backend\inventario-service
 mvn spring-boot:run
 ```
 
-Con Spring Boot encendido, en otra terminal:
+Si el puerto 8082 ya esta ocupado, revisa si el servicio ya esta ejecutandose; **no inicies dos instancias**.
+
+Verifica la API desde otra terminal:
 
 ```powershell
-cd D:\UcanScan_backend
-.\usuarios-service\scripts\probar-usuarios.ps1
+Invoke-RestMethod http://localhost:8082/api/salud
+Invoke-RestMethod http://localhost:8082/api/productos
+Invoke-RestMethod http://localhost:8082/api/stock
 ```
 
-Base de datos: PostgreSQL en Docker, puerto 5433 de Windows. Servicio de usuarios: puerto 8083.
-La contraseña de Docker es solo para desarrollo local.
+## Endpoints y JSON
 
-## Contrato API
+**Documento para Android:** [`docs/endpoints-inventario.md`](docs/endpoints-inventario.md).
 
-| Método | Ruta | Protección |
-|---|---|---|
-| GET | `/api/usuarios/salud` | Pública |
-| POST | `/api/usuarios/registro` | Solo ADMINISTRADOR (compatibilidad, rol OPERADOR) |
-| POST | `/api/usuarios/admin/crear` | Solo ADMINISTRADOR; rol seleccionado |
-| GET | `/api/usuarios/admin/lista` | Solo ADMINISTRADOR |
-| POST | `/api/usuarios/login` | Pública |
-| GET | `/api/usuarios/perfil` | Bearer |
-| PUT | `/api/usuarios/perfil` | Bearer |
-| POST | `/api/usuarios/cambiar-clave` | Bearer |
-| POST | `/api/usuarios/logout` | Bearer |
-| PUT | `/api/usuarios/admin/{id}/rol` | Solo ADMINISTRADOR |
+La nueva ruta `GET /api/stock` lista todas las filas por sucursal. `GET /api/stock/P1/S1` consulta una fila. `POST /api/movimientos` registra ENTRADA, SALIDA o CONTEO con reglas de negocio.
 
-Ejemplo de registro antiguo (ahora requiere token ADMINISTRADOR):
+## Scripts de prueba (solo backend local)
 
-```json
-{"nombre":"Usuario de prueba","correo":"usuario@ejemplo.cl","contrasena":"ClaveSegura2026!"}
+Desde la raiz `D:\UcanScan_backend`:
+
+```powershell
+# Carga los productos que faltan SIN pisar cantidades existentes
+.\inventario-service\scripts\cargar-datos-demo.ps1
+
+# Prueba API: crea un TEST aislado, entrada, listado y salida rechazada
+.\inventario-service\scripts\probar-inventario.ps1
 ```
 
-Ejemplo de login: POST `/api/usuarios/login`
+**Cada ejecucion de prueba deja registros ficticios TEST en la base.** No ejecutar scripts contra la nube. Ver [`inventario-service/scripts/README.md`](inventario-service/scripts/README.md).
 
-```json
-{"correo":"usuario@ejemplo.cl","contrasena":"ClaveSegura2026!"}
+## Pruebas unitarias Java
+
+```powershell
+cd D:\UcanScan_backend\inventario-service
+mvn test
+
+cd D:\UcanScan_backend\usuarios-service
+mvn test
 ```
 
-Respuesta: `token`, `tipo`, `expiraEn`, `usuario` (id, nombre, correo, rol). En el cliente enviar:
+## usuarios-service (puerto 8083)
 
-```
-Authorization: Bearer TOKEN_RECIBIDO
-```
+Segundo microservicio, independiente de inventario: login con token Bearer, perfil, cambio y recuperacion de contrasena, y cuatro roles (OPERADOR, ENCARGADO_BODEGA, GERENTE y ADMINISTRADOR). Las cuentas las crea un ADMINISTRADOR.
 
-Para editar perfil: PUT `/api/usuarios/perfil`
-
-```json
-{"nombre":"Nombre actualizado"}
-```
-
-Cambiar clave: POST `/api/usuarios/cambiar-clave`
-
-```json
-{"actual":"ClaveSegura2026!","nueva":"ClaveNueva2026!"}
+```powershell
+docker compose -f docker-compose.usuarios.yml up -d
+cd usuarios-service
+mvn spring-boot:run
+Invoke-RestMethod http://localhost:8083/api/usuarios/salud
 ```
 
-Solo administrador: PUT `/api/usuarios/admin/UUID/rol`
+- Contratos JSON: [`docs/endpoints-usuarios.md`](docs/endpoints-usuarios.md).
+- Guia del servicio: [`usuarios-service/README.md`](usuarios-service/README.md).
+- Recuperacion de contrasena: [`usuarios-service/docs/recuperacion-simplificada.md`](usuarios-service/docs/recuperacion-simplificada.md).
 
-```json
-{"rol":"GERENTE"}
-```
+## Uso desde Android
 
-## Primer administrador
+En emulador: `http://10.0.2.2:8082/`. En telefono real: URL HTTPS del backend desplegado; `localhost` en el celular no apunta al PC. PostgreSQL es la fuente oficial del inventario; Room es almacenamiento local sin sincronizacion automatica.
 
-Crear un administrador inicial requiere definir ANTES de arrancar el servicio dos variables de entorno:
-`ADMIN_EMAIL` (correo no utilizado) y `ADMIN_PASSWORD` (mínimo 12 caracteres).
-Si ya existe el correo, no se cambia el rol de esa cuenta. Después del primer arranque, retirar esas variables.
-No hay cuentas administradoras predeterminadas ni contraseñas en el código.
+## Seguridad y estado de la EFT
 
-## Seguridad y entrega
+**Solo prototipo academico.** `usuarios-service` ya autentica usuarios y maneja roles, pero **`inventario-service` todavia no valida esos tokens ni aplica roles**: sigue usando `usuarioId = OPERADOR_DEMO` y sus endpoints estan abiertos. Que exista `usuarios-service` no protege el inventario automaticamente. No exponer endpoints abiertos con datos reales. Nunca subir contrasenas, claves privadas ni valores secretos a GitHub.
 
-No publicar contraseñas, tokens ni cadenas de Neon. No utilizar cuentas reales en demostraciones.
-El servicio de inventario todavía requiere proteger sus endpoints de escritura: la seguridad de usuarios-service no la protege automáticamente.
-No subir `target/`, `.env` ni archivos de claves al repositorio.
+Proximos pasos: proteger `inventario-service` con los tokens de usuarios y roles, pantalla de login y recuperacion en Android, CRUD completo, Retrofit de stock/movimientos, API externa, pruebas y cobertura Android, backend en Render/Neon, APK firmado.
